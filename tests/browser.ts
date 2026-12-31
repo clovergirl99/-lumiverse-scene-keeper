@@ -41,6 +41,7 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 30,
     if (url.pathname !== '/') return new Response('', { status: 404 });
     return new Response(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/theme.css"><style>
     :root{--lumiverse-bg:#fff9fc;--lumiverse-bg-elevated:#fff;--lumiverse-border:#eed5df;--lumiverse-text:#5b3949;--lumiverse-text-muted:#9b7d8c;--lumiverse-fill-subtle:#fbf0f5;--lumiverse-primary:#b95382;--lumiverse-primary-text:#fff}*{box-sizing:border-box}body{margin:0;font:13px system-ui;background:var(--lumiverse-bg);color:var(--lumiverse-text)}#panel{width:min(100%,480px);margin:0 auto}#composer{padding:8px;border-bottom:1px solid var(--lumiverse-border)}.modal{position:fixed;inset:10px;max-width:600px;margin:auto;background:var(--lumiverse-bg);overflow:auto;border:1px solid var(--lumiverse-border);z-index:20}.modal>header{display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid var(--lumiverse-border)}
+    ${process.env.DARK_MODE ? ':root{--lumiverse-bg:#17131f;--lumiverse-bg-elevated:#211b2b;--lumiverse-border:#493954;--lumiverse-text:#ece4f6;--lumiverse-text-muted:#b6a7c7;--lumiverse-fill-subtle:#2b2238;--lumiverse-primary:#bda0ef;--lumiverse-primary-text:#181023}' : ''}
     </style></head><body><div id="root"><div id="composer"><span data-spindle-mount="chat_actions"></span></div><div id="actionMenu" hidden></div><div id="panel"></div></div><script type="module">
     import {setup} from '/frontend.js';
     const events=new Map();window.active='parent';window.emit=(name)=>{for(const fn of events.get(name)||[])fn({})};
@@ -108,24 +109,33 @@ try {
       await page.getByRole('heading', { name: childName, exact: true }).waitFor();
       await page.getByText('Only the opening.', { exact: true }).waitFor();
       assert.equal(await page.getByText('A surprise visit, later.', { exact: true }).count(), 0);
-      await page.getByRole('button', { name: 'Notebook history', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Notebook history', exact: true });
-      await dialog.locator('summary').first().click();
-      assert.equal(await dialog.getByText('Only the opening.', { exact: true }).count(), 1);
-      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-      await page.getByText('Recap settings', { exact: true }).click();
+      assert.equal(await page.getByRole('tablist', { name: 'Scene Keeper sections' }).getByRole('tab').count(), 3);
+      await page.screenshot({ path: dir + `.test/scene-keeper-${width}.png`, fullPage: true });
+      await page.getByRole('tab', { name: 'Notebook history', exact: true }).click();
+      const history = page.getByRole('tabpanel', { name: 'Notebook history', exact: true });
+      await history.locator('summary').first().click();
+      assert.equal(await history.getByText('Only the opening.', { exact: true }).count(), 1);
+      await page.screenshot({ path: dir + `.test/scene-keeper-history-${width}.png`, fullPage: true });
+      await page.getByRole('tab', { name: 'Recap settings', exact: true }).click();
       await page.getByRole('combobox', { name: 'Recap model connection', exact: true }).selectOption('model');
       await page.getByRole('checkbox', { name: 'Always use thinking_token_budget: 1', exact: true }).check();
       await page.waitForTimeout(100);
       await page.evaluate(() => (window as any).remount());
       await page.getByRole('heading', { name: childName, exact: true }).waitFor();
-      await page.getByText('Recap settings', { exact: true }).click();
+      await page.getByRole('tab', { name: 'Recap settings', exact: true }).click();
       assert.equal(await page.getByRole('combobox', { name: 'Recap model connection', exact: true }).inputValue(), 'model');
       assert.equal(await page.getByRole('checkbox', { name: 'Always use thinking_token_budget: 1', exact: true }).isChecked(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no horizontal overflow');
-      await page.screenshot({ path: dir + `.test/scene-keeper-${width}.png`, fullPage: true });
+      await page.screenshot({ path: dir + `.test/scene-keeper-settings-${width}.png`, fullPage: true });
+      await page.getByRole('tab', { name: 'Recap settings', exact: true }).press('ArrowLeft');
+      assert.equal(await page.getByRole('tab', { name: 'Notebook history', exact: true }).getAttribute('aria-selected'), 'true');
+      await page.getByRole('tab', { name: 'Notebook history', exact: true }).press('Home');
+      assert.equal(await page.getByRole('tab', { name: 'Notebook', exact: true }).getAttribute('aria-selected'), 'true');
       await page.getByRole('button', { name: 'Edit notebook', exact: true }).click();
       await page.getByRole('textbox', { name: 'Where we left off', exact: true }).fill('An unsaved edit.');
+      await page.getByRole('tab', { name: 'Recap settings', exact: true }).click();
+      await page.getByRole('tab', { name: 'Notebook', exact: true }).click();
+      assert.equal(await page.getByRole('textbox', { name: 'Where we left off', exact: true }).inputValue(), 'An unsaved edit.', 'unsaved edits survive changing internal tabs');
       await page.evaluate(() => { (window as any).active = 'parent'; (window as any).emit('CHAT_SWITCHED'); });
       await page.getByRole('heading', { name: 'The quiet things', exact: true }).waitFor();
       await page.evaluate(id => { (window as any).active = id; (window as any).emit('CHAT_SWITCHED'); }, child);

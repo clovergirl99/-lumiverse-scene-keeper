@@ -2,6 +2,16 @@
 
 A standalone Lumiverse extension: a small continuity notebook for every chat and branch. It uses your current theme's colours and fonts, with compact mobile layouts and no floating overlays.
 
+## 1.1.0 — archive interface
+
+A new archive-inspired presentation takes visual cues from [LumiBooks](https://github.com/AMousePad/LumiBooks): compact icon tabs, a book seal, fine corner details, Roman-numbered notebook sections, and subtle geometric backgrounds. The styling is implemented independently, with no LumiBooks source code, artwork, bundled fonts, or runtime dependency. Colours follow the active Lumiverse theme.
+
+- **Notebook** contains your scene cards and editor.
+- **History** lets you expand and read every saved notebook version in the panel.
+- **Settings** holds the recap connection and reasoning option.
+
+Arrow keys, Home, and End navigate the tabs. Unsaved edits are retained while changing tabs. The existing message-linked journal, branch cutoff, saved preferences, and toolbar bookmark are preserved.
+
 ## Install
 
 In Lumiverse, open **Extensions → Install from Source** and enter:
@@ -56,7 +66,7 @@ Click **Generate recap** to read the visible, active messages through the chosen
 
 Edit the draft and save it only when satisfied. Generation never runs automatically, sends a chat reply, or inserts notebook content into your normal prompts. Treat model summaries as suggestions to check.
 
-**Recap settings** lets you choose a connection. Reasoning settings normally inherit from that connection. The optional **Always use thinking_token_budget: 1** toggle overrides the reasoning source for that request, matching Shared Tag Picker's option. Both preferences are saved through Lumiverse's account settings.
+The **Settings** tab lets you choose a connection. Reasoning settings normally inherit from that connection. The optional **Always use thinking_token_budget: 1** toggle overrides the reasoning source for that request, matching Shared Tag Picker's option. Both preferences are saved through Lumiverse's account settings.
 
 Chats over 300,000 transcript characters are rejected explicitly rather than silently truncated. Individual providers may have smaller context limits.
 
