@@ -41,13 +41,13 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 30,
     if (url.pathname !== '/') return new Response('', { status: 404 });
     return new Response(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/theme.css"><style>
     :root{--lumiverse-bg:#fff9fc;--lumiverse-bg-elevated:#fff;--lumiverse-border:#eed5df;--lumiverse-text:#5b3949;--lumiverse-text-muted:#9b7d8c;--lumiverse-fill-subtle:#fbf0f5;--lumiverse-primary:#b95382;--lumiverse-primary-text:#fff}*{box-sizing:border-box}body{margin:0;font:13px system-ui;background:var(--lumiverse-bg);color:var(--lumiverse-text)}#panel{width:min(100%,480px);margin:0 auto}#composer{padding:8px;border-bottom:1px solid var(--lumiverse-border)}.modal{position:fixed;inset:10px;max-width:600px;margin:auto;background:var(--lumiverse-bg);overflow:auto;border:1px solid var(--lumiverse-border);z-index:20}.modal>header{display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px solid var(--lumiverse-border)}
-    </style></head><body><div id="root"><div id="composer"></div><div id="panel"></div></div><script type="module">
+    </style></head><body><div id="root"><div id="composer"><span data-spindle-mount="chat_actions"></span></div><div id="actionMenu" hidden></div><div id="panel"></div></div><script type="module">
     import {setup} from '/frontend.js';
     const events=new Map();window.active='parent';window.emit=(name)=>{for(const fn of events.get(name)||[])fn({})};
     const session='browser-'+innerWidth;window.ctx={
       dom:{addStyle(css){const s=document.createElement('style');s.textContent=css;document.head.append(s);return()=>s.remove()}},
-      ui:{registerDrawerTab(){const root=document.createElement('div');document.querySelector('#panel').append(root);let activated;return{root,activate(){activated?.()},onActivate(fn){activated=fn;return()=>{}},destroy(){root.remove()},setBadge(){}}},
-      registerInputBarAction(options){const b=document.createElement('button');b.title=options.label;b.innerHTML=options.iconSvg;b.style='width:32px;height:32px;padding:6px';document.querySelector('#composer').append(b);return{onClick(fn){b.onclick=fn;return()=>{}},setEnabled(v){b.disabled=!v},destroy(){b.remove()}}},
+      ui:{mount(point){if(point!=='chat_actions')throw Error('Unexpected mount point');const root=document.createElement('div');document.querySelector('[data-spindle-mount="chat_actions"]').append(root);return root},registerDrawerTab(){const root=document.createElement('div');document.querySelector('#panel').append(root);let activated;return{root,activate(){activated?.()},onActivate(fn){activated=fn;return()=>{}},destroy(){root.remove()},setBadge(){}}},
+      registerInputBarAction(options){const b=document.createElement('button');b.title=options.label;b.innerHTML=options.iconSvg;document.querySelector('#actionMenu').append(b);return{onClick(fn){b.onclick=fn;return()=>{}},setEnabled(v){b.disabled=!v},destroy(){b.remove()}}},
       showModal(options){const host=document.createElement('section');host.className='modal';host.setAttribute('role','dialog');host.setAttribute('aria-label',options.title);const head=document.createElement('header');head.textContent=options.title;const close=document.createElement('button');close.textContent='Close';head.append(close);const root=document.createElement('div');host.append(head,root);document.body.append(host);let onDismiss=()=>{};close.onclick=()=>{host.remove();onDismiss()};return{root,onDismiss(fn){onDismiss=fn},dismiss(){host.remove();onDismiss()},setTitle(){}}},
       showConfirm:async()=>({confirmed:true})},
       events:{on(name,fn){if(!events.has(name))events.set(name,new Set());events.get(name).add(fn);return()=>events.get(name)?.delete(fn)}},
@@ -66,7 +66,17 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 1000 }, isMobile: width === 390, hasTouch: width === 390 });
     const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
     try {
+      f.permissions.delete('chat_mutation');
       await page.goto(`http://127.0.0.1:${server.port}/`);
+      await page.getByRole('heading', { name: 'Notebook unavailable', exact: true }).waitFor();
+      assert.ok((await page.getByRole('alert').textContent())?.includes('permission to read saved messages'));
+      assert.equal(f.files.size, 0, 'permission failure never resets saved notebook storage');
+      f.permissions.add('chat_mutation');
+      await page.getByRole('button', { name: 'Refresh notebook', exact: true }).click();
+      await page.getByRole('button', { name: 'Generate recap', exact: true }).waitFor();
+      const bookmark = page.locator('[data-spindle-mount="chat_actions"]').getByRole('button', { name: 'Open Scene Keeper', exact: true });
+      assert.equal(await bookmark.isVisible(), true, 'bookmark appears directly in the native toolbar, independently of the hidden action menu');
+      await bookmark.click();
       await page.getByRole('button', { name: 'Generate recap', exact: true }).waitFor();
       await page.getByRole('button', { name: 'Edit notebook', exact: true }).click();
       await page.getByRole('textbox', { name: 'Where we left off', exact: true }).fill('They have not met yet.\n\nKeep this paragraph.');

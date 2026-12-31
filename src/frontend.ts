@@ -30,6 +30,12 @@ export function setup(ctx: SpindleFrontendContext) {
   const style = ctx.dom.addStyle(CSS);
   const tab = ctx.ui.registerDrawerTab({ id: 'scene-keeper', title: 'Scene Keeper', shortName: 'Scenes', description: 'Continuity notebooks for each chat and branch', iconSvg: icon('bookmark') });
   const launch = ctx.ui.registerInputBarAction({ id: 'scene-keeper', label: 'Scene Keeper', subtitle: 'Open this chat’s continuity notebook', iconSvg: icon('bookmark') });
+  // registerInputBarAction contributes to the host action menu. Mount separately
+  // in chat_actions for a directly visible native-toolbar shortcut.
+  const toolbarRoot = ctx.ui.mount('chat_actions');
+  const bookmark = button('', () => { tab.activate(); void refresh(); }, 'sk-toolbar-launch');
+  bookmark.innerHTML = icon('bookmark'); bookmark.title = 'Scene Keeper'; bookmark.setAttribute('aria-label', 'Open Scene Keeper');
+  toolbarRoot.classList.add('sk-toolbar-mount'); toolbarRoot.append(bookmark);
   const root = el('div', 'sk-root'); tab.root.append(root);
   const states = new Map<string, State>();
   const pending = new Map<string, { resolve: (data: any) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
@@ -67,6 +73,7 @@ export function setup(ctx: SpindleFrontendContext) {
       chatId = id; state = states.get(id); error = ''; status = '';
     }
     launch.setEnabled(!!id);
+    bookmark.disabled = !id; bookmark.hidden = !id;
     if (!id) { render(); return; }
     if (!state) render();
     try {
@@ -152,10 +159,13 @@ export function setup(ctx: SpindleFrontendContext) {
     root.replaceChildren();
     if (!chatId) { root.append(el('div', 'sk-kicker', 'Scene Keeper'), el('h2', '', 'Every branch has its own story.'), el('p', 'sk-hint', 'Open a chat to read or start its continuity notebook.')); return; }
     const heading = el('div', 'sk-top'), title = el('div'), actions = el('div', 'sk-actions');
-    title.append(el('div', 'sk-kicker', 'Scene Keeper'), el('h2', '', state?.view.name || 'Loading notebook…'));
+    title.append(el('div', 'sk-kicker', 'Scene Keeper'), el('h2', '', state?.view.name || (error ? 'Notebook unavailable' : 'Loading notebook…')));
     actions.append(tool('edit', 'Edit notebook', () => { if (state) { state.editing = true; state.label = 'Edit notebook'; render(); } }, busy || !state), tool('history', 'Notebook history', history, busy || !state), tool('refresh', 'Refresh notebook', () => void refresh(), busy));
     heading.append(title, actions); root.append(heading);
-    if (error) { const p = el('p', 'sk-error', error); p.setAttribute('role', 'alert'); root.append(p); }
+    if (error) {
+      const message = error.includes('PERMISSION_DENIED') && error.includes('chat_mutation') ? 'Scene Keeper needs the “Chat mutation” permission to read saved messages. Update the extension, approve that permission, then press Refresh. Your chat messages are not changed.' : error;
+      const p = el('p', 'sk-error', message); p.setAttribute('role', 'alert'); root.append(p);
+    }
     if (!state) return;
     const s = state;
     if (s.view.inherited) root.append(el('p', 'sk-hint sk-notice', s.view.inherited.message));
@@ -219,7 +229,7 @@ export function setup(ctx: SpindleFrontendContext) {
   return () => {
     if (generation) ctx.sendToBackend({ channel: 'scene-keeper', requestId: `stop-${++count}`, action: 'cancel', target: generation });
     disposed = true; sequence++; clearTimeout(refreshTimer); historyModal?.dismiss();
-    off(); eventHandlers.forEach(fn => fn()); launch.destroy(); tab.destroy(); style();
+    off(); eventHandlers.forEach(fn => fn()); bookmark.remove(); toolbarRoot.classList.remove('sk-toolbar-mount'); launch.destroy(); tab.destroy(); style();
     for (const p of pending.values()) { clearTimeout(p.timer); p.reject(Error('Scene Keeper stopped.')); } pending.clear();
   };
 }

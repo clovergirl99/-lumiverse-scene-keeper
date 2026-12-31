@@ -4,6 +4,12 @@ import { anchors, atPoint, blank, parseDraft } from '../src/model';
 import { fixture } from './fixture';
 
 describe('message-linked notebook history', () => {
+  test('declares the host-required message-read permission and fails safely when revoked', async () => {
+    const f = fixture(); expect(f.permissions.has('chat_mutation')).toBe(true);
+    f.permissions.delete('chat_mutation');
+    await expect(f.service.view('parent', 'owner')).rejects.toThrow('PERMISSION_DENIED: chat_mutation');
+    expect(f.files.size).toBe(0);
+  });
   test('starts blank and persists through a service restart', async () => {
     const f = fixture(); expect((await f.service.view('parent', 'owner')).notes).toEqual(blank());
     await f.save(); const service = new SceneService(f.api);

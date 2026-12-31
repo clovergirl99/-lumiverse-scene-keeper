@@ -10,9 +10,15 @@ In Lumiverse, open **Extensions → Install from Source** and enter:
 https://github.com/clovergirl99/-lumiverse-scene-keeper
 ```
 
-Allow Chats, Personas, Generation, and UI panels. The compiled frontend and backend are included, so installation works from the Android app as well as desktop. Use a current Lumiverse release with the Spindle UUID and account storage APIs.
+Allow Chats, Chat mutation, Personas, Generation, and UI panels. Lumiverse requires the permission named **Chat mutation** even for reading saved messages through `chat.getMessages`. Scene Keeper uses that API to read the transcript; it does not edit or delete your chat messages. When updating from 1.0.0, approve this newly requested permission. The compiled frontend and backend are included, so installation works from the Android app as well as desktop. Use a current Lumiverse release with the Spindle UUID and account storage APIs.
 
 Open **Scenes** in the extension tabs, or use the bookmark action in the chat input toolbar.
+
+### 1.0.1 fixes
+
+- Declare the host-required `chat_mutation` permission so notebooks can read messages and finish loading.
+- Mount a bookmark directly in the native chat action toolbar. Keep the input-action menu entry as another way to open Scene Keeper.
+- Show an actionable permission message instead of leaving a failed notebook labelled as loading.
 
 ## Your notebook
 
